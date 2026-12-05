@@ -82,6 +82,13 @@ def save_theme_pref(name):
     _write_config_value("ui", "theme", name)
 
 
+def pictures_dir():
+    pics = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+    if pics and os.path.isdir(pics):
+        return pics
+    return os.path.expanduser("~/Pictures")
+
+
 def default_save_dir():
     try:
         directory = _read_config().get("save", "directory")
@@ -89,7 +96,7 @@ def default_save_dir():
             return directory
     except (configparser.Error, OSError):
         pass
-    pics = os.path.expanduser("~/Pictures")
+    pics = pictures_dir()
     if os.path.isdir(pics):
         return pics
     return os.path.expanduser("~")
@@ -99,15 +106,25 @@ def save_save_dir(directory):
     _write_config_value("save", "directory", directory)
 
 
+def interface_settings():
+    """org.gnome.desktop.interface when it has a color-scheme key, else None.
+
+    Gio.Settings.new() and get_string() abort the whole process (not a
+    Python exception) when the schema or key is missing, e.g. on
+    desktops without gsettings-desktop-schemas or GNOME older than 42.
+    """
+    source = Gio.SettingsSchemaSource.get_default()
+    if source is None:
+        return None
+    schema = source.lookup("org.gnome.desktop.interface", True)
+    if schema is None or not schema.has_key("color-scheme"):
+        return None
+    return Gio.Settings.new("org.gnome.desktop.interface")
+
+
 def system_prefers_dark():
-    try:
-        iface = Gio.Settings.new("org.gnome.desktop.interface")
-        return iface.get_string("color-scheme") == "prefer-dark"
-    except GLib.Error:
-        pass
-    except Exception as exc:
-        print(f"Theme probe failed: {exc}")
-    return False
+    iface = interface_settings()
+    return iface is not None and iface.get_string("color-scheme") == "prefer-dark"
 
 
 def apply_theme(name):
@@ -124,11 +141,18 @@ def apply_theme(name):
 
 
 def looks_like_screenshot(path):
+    """New image in a watched folder that should auto-open.
+
+    GNOME 42+ and KDE save into Pictures/Screenshots with a localised
+    name ("Bildschirmfoto …", "Captura de pantalla …"), so any image
+    there counts; loose files in Pictures itself need the English
+    "Screenshot" prefix used by older GNOME releases.
+    """
     base = os.path.basename(path)
-    low = base.lower()
-    return (base.startswith("Screenshot")
-            and low.endswith(IMAGE_EXTS)
-            and os.path.isfile(path))
+    if base.startswith(".") or not base.lower().endswith(IMAGE_EXTS):
+        return False
+    in_shots = os.path.basename(os.path.dirname(path)) == "Screenshots"
+    return (in_shots or base.startswith("Screenshot")) and os.path.isfile(path)
 
 
 @dataclass
@@ -966,10 +990,13 @@ class Shuttermark(Gtk.ApplicationWindow):
         sidebar.append(clear)
         self.watch_toggle = Gtk.CheckButton()
         self.watch_toggle.set_tooltip_text(
-            "While open, load new GNOME screenshots from ~/Pictures")
+            "While open, load new screenshots from your Pictures folder")
         self.watch_toggle.set_active(True)
-        watch_label = Gtk.Label(label="Auto-open screenshots", wrap=True, xalign=0)
-        self.watch_toggle.set_child(watch_label)
+        if hasattr(self.watch_toggle, "set_child"):  # GTK 4.8+
+            watch_label = Gtk.Label(label="Auto-open screenshots", wrap=True, xalign=0)
+            self.watch_toggle.set_child(watch_label)
+        else:
+            self.watch_toggle.set_label("Auto-open screenshots")
         sidebar.append(self.watch_toggle)
         sidebar.append(Gtk.Label(label="Appearance", xalign=0))
         self.theme_model = Gtk.StringList.new(THEMES)
@@ -1123,14 +1150,13 @@ class Shuttermark(Gtk.ApplicationWindow):
         save_theme_pref(name)
 
     def _follow_system_theme(self):
-        try:
-            iface = Gio.Settings.new("org.gnome.desktop.interface")
-            iface.connect("changed::color-scheme",
-                          lambda *_: apply_theme(self.theme_name())
-                          if self.theme_name() == "System" else None)
-            self._theme_settings = iface  # keep referenced
-        except (GLib.Error, Exception):
-            pass
+        iface = interface_settings()
+        if iface is None:
+            return
+        iface.connect("changed::color-scheme",
+                      lambda *_: apply_theme(self.theme_name())
+                      if self.theme_name() == "System" else None)
+        self._theme_settings = iface  # keep referenced
 
     # -- helpers -------------------------------------------------------
     def set_status(self, text):
@@ -1160,7 +1186,7 @@ class Shuttermark(Gtk.ApplicationWindow):
 
     # -- auto-open GNOME screenshots -----------------------------------
     def _screenshot_dirs(self):
-        pics = os.path.expanduser("~/Pictures")
+        pics = pictures_dir()
         return [d for d in (pics, os.path.join(pics, "Screenshots"))
                 if os.path.isdir(d)]
 
@@ -1343,7 +1369,7 @@ class Shuttermark(Gtk.ApplicationWindow):
         if path:
             try:
                 self.canvas.load(path)
-                # Portal/Shell save into ~/Pictures; keep the user's file,
+                # The portal saves into the Pictures folder; keep the user's file,
                 # only remove our own temp copies (gnome-screenshot below).
                 # Already loaded: keep the watcher from loading it again.
                 self._note_output(path)
@@ -1355,16 +1381,6 @@ class Shuttermark(Gtk.ApplicationWindow):
         if cancelled:
             self.set_status("Capture cancelled")
             return
-        path = self.capture_via_shell()
-        if path:
-            try:
-                self.canvas.load(path)
-                self._note_output(path)
-                self.set_status("Captured — draw or run OCR")
-                return
-            except GLib.Error as exc:
-                self.set_status(f"Could not load capture: {exc.message}")
-                return
         if shutil.which("gnome-screenshot"):
             fd, path = tempfile.mkstemp(suffix=".png", prefix="shuttermark-")
             os.close(fd)
@@ -1445,31 +1461,6 @@ class Shuttermark(Gtk.ApplicationWindow):
             print(f"Portal screenshot failed: {exc}")
         return None, False
 
-    def capture_via_shell(self):
-        """Use GNOME Shell's Wayland-native interactive screenshot."""
-        try:
-            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-            proxy = Gio.DBusProxy.new_sync(
-                bus, Gio.DBusProxyFlags.NONE, None,
-                "org.gnome.Shell", "/org/gnome/Shell/Screenshot",
-                "org.gnome.Shell.Screenshot", None)
-            # No input args; returns (success: b, uri: s). Blocks while the
-            # user selects a region, like gnome-screenshot -a does.
-            result = proxy.call_sync(
-                "InteractiveScreenshot", None,
-                Gio.DBusCallFlags.NONE, -1, None)
-            success = result.get_child_value(0).get_boolean()
-            uri = result.get_child_value(1).get_string()
-            if success and uri:
-                path, _host = GLib.filename_from_uri(uri)
-                if path and os.path.exists(path) and os.path.getsize(path):
-                    return path
-        except GLib.Error as exc:
-            print(f"Shell screenshot failed: {exc.message}")
-        except Exception as exc:  # keep capture resilient
-            print(f"Shell screenshot failed: {exc}")
-        return None
-
     # -- file ----------------------------------------------------------
     def open_file(self, *_):
         dialog = Gtk.FileChooserNative(
@@ -1496,7 +1487,7 @@ class Shuttermark(Gtk.ApplicationWindow):
         if not self.canvas.pixbuf:
             return
         if not shutil.which("tesseract"):
-            self.set_status("OCR needs: sudo dnf install tesseract")
+            self.set_status("OCR needs Tesseract (install the tesseract package)")
             return
         self.set_status("Running OCR…")
         fd, path = tempfile.mkstemp(suffix=".png", prefix="shuttermark-ocr-")
@@ -1608,8 +1599,9 @@ class Shuttermark(Gtk.ApplicationWindow):
                     save_save_dir(os.path.dirname(path))
                     self._refresh_save_button()
                     self.set_status(f"Saved {os.path.basename(path)}")
-                except GLib.Error as exc:
-                    self.set_status(f"Export failed: {exc.message}")
+                except (GLib.Error, cairo.Error, OSError) as exc:
+                    msg = getattr(exc, "message", None) or str(exc)
+                    self.set_status(f"Export failed: {msg}")
         finally:
             dialog.destroy()
 

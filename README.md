@@ -2,8 +2,9 @@
 
 # Shuttermark
 
-A focused screenshot and markup tool for GNOME on Wayland
-(Fedora, Ubuntu, Arch, and other recent GNOME setups).
+A focused screenshot and markup tool for Linux, built for GNOME on
+Wayland (Fedora, Ubuntu, Arch, and other recent GNOME setups). See
+[Compatibility](#compatibility) for other desktops.
 
 ## Screenshots
 
@@ -11,9 +12,8 @@ A focused screenshot and markup tool for GNOME on Wayland
 
 ## What it does
 
-- Captures an interactive region via the desktop portal and GNOME
-  Shell's Wayland-native screenshot flow, with a
-  `gnome-screenshot -a` fallback where still available
+- Captures an interactive region via the XDG desktop screenshot
+  portal, with a `gnome-screenshot -a` fallback where still available
 - Opens existing PNG/JPEG/WebP images for annotation
 - Draws freehand strokes, arrows, rectangles, ellipses, text, true
   pixelation and translucent highlights
@@ -47,14 +47,29 @@ sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 python3-cairo tesser
 
 Arch:
 ```bash
-sudo pacman -S python-gobject python-cairo gtk4 tesseract
+sudo pacman -S python-gobject python-cairo gtk4 tesseract tesseract-data-eng
+```
+
+openSUSE:
+```bash
+sudo zypper install python3-gobject python3-gobject-cairo python3-cairo typelib-1_0-Gtk-4_0 tesseract-ocr tesseract-ocr-traineddata-english
 ```
 
 `tesseract` is only needed for OCR (add language packs such as
 `tesseract-langpack-deu` when required). `gnome-screenshot` is only a
-fallback on older sessions.
+fallback on older sessions. Opening WebP images needs the WebP
+image loader (`webp-pixbuf-loader` on most distros); PNG and JPEG
+work out of the box.
 
-To install the app itself:
+Get the code:
+
+```bash
+git clone https://github.com/byanurag/Shuttermark.git
+cd Shuttermark
+```
+
+You can run it straight from the checkout with `python3 shuttermark.py`,
+or install it for your user:
 
 ```bash
 install -Dm755 shuttermark.py ~/.local/bin/shuttermark
@@ -71,9 +86,18 @@ sudo install -Dm644 shuttermark.desktop /usr/local/share/applications/shuttermar
 sudo install -Dm644 shuttermark.svg /usr/local/share/icons/hicolor/scalable/apps/shuttermark.svg
 ```
 
+To uninstall (per-user install):
+
+```bash
+rm ~/.local/bin/shuttermark \
+   ~/.local/share/applications/shuttermark.desktop \
+   ~/.local/share/icons/hicolor/scalable/apps/shuttermark.svg
+rm -r ~/.config/shuttermark   # optional: remove saved settings
+```
+
 ## Run
 
-```bass
+```bash
 shuttermark
 ```
 
@@ -102,6 +126,16 @@ shuttermark ~/Pictures/example.png
 
 or right-click an image in Files → **Open With → Shuttermark**.
 
+## Auto-open screenshots
+
+While Shuttermark is open and **Auto-open screenshots** is ticked
+(the default), it watches your Pictures folder (`~/Pictures`, or its
+translated name such as `~/Bilder`) and its `Screenshots` subfolder.
+New images in `Screenshots`, such as those made with GNOME's `PrtSc`
+key, are loaded for annotation, as are files named `Screenshot*`
+directly in Pictures. Untick it to
+stop. Nothing is watched when the app is closed.
+
 ## Appearance
 
 The **Appearance** menu in the sidebar follows your GNOME theme by
@@ -115,13 +149,39 @@ The **Save location** button in the sidebar shows where exports go
 dialog opens there next time, and whichever folder you last export to
 becomes the new default.
 
+## Privacy
+
+- No network access, telemetry, accounts or uploads
+- OCR runs locally through the `tesseract` command; the temporary
+  image it reads is deleted immediately afterwards
+- The only file Shuttermark writes on its own is
+  `~/.config/shuttermark/settings.ini` (theme and save folder)
+- Use **Pixelate** rather than **Highlight** to hide secrets:
+  pixelation replaces the pixels in the exported PNG, while a
+  highlight is translucent and leaves the text readable
+
 ## Notes on Wayland
 
 The app deliberately does not use `xwd`, ImageMagick display grabbing, or
-other X11 assumptions. It captures through the XDG screenshot portal and
-GNOME Shell's native flow (`InteractiveScreenshot`), which is integrated
-with the compositor. A small `gnome-screenshot` fallback remains for
-older setups.
+other X11 assumptions. It captures through the XDG screenshot portal,
+which hands the region selection to the compositor. A small
+`gnome-screenshot` fallback remains for older setups.
+
+## Compatibility
+
+Needs Python 3.8+, GTK 4.6+ and PyGObject. Opening, annotating, OCR,
+copying and exporting work on any Linux desktop; how capture behaves
+depends on the desktop's screenshot portal:
+
+| Desktop | Capture |
+| --- | --- |
+| GNOME 42+ (Wayland or X11) | Region selection, fully supported |
+| KDE Plasma | Works through Plasma's own screenshot dialog |
+| Sway, Hyprland and other wlroots compositors | Captures the whole screen (these portals have no region picker); crop isn't built in, so annotate as is |
+| Cinnamon, MATE, Xfce (X11) | Works only if `gnome-screenshot` is installed; otherwise open existing images |
+
+Developed on Fedora; Ubuntu 22.04+, Debian 12+ and Arch ship new
+enough GTK and PyGObject versions. macOS and Windows are not supported.
 
 ## License
 
