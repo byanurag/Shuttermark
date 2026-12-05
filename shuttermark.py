@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-# Shuttermark — local Wayland screenshot capture and annotation for GNOME.
+# Shuttermark — screenshot markup tool for GNOME. Capture is done by GNOME's own
+# screenshot tool (via the XDG portal); Shuttermark edits the result.
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
-"""Shuttermark — local Wayland screenshot capture and annotation for GNOME."""
+"""Shuttermark — screenshot markup tool for GNOME. Capture is done by GNOME's own
+screenshot tool (via the XDG portal); Shuttermark edits the result."""
 import configparser
 import copy
 import io

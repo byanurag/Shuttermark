@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Shuttermark
-Comment=Capture and annotate screenshots
+Comment=Mark up screenshots taken with GNOME's screenshot tool
 Exec=shuttermark %F
 Icon=shuttermark
 Terminal=false
@@ -8,6 +8,6 @@ Type=Application
 StartupNotify=true
 StartupWMClass=io.github.byanurag.shuttermark
 Categories=Graphics;
-Keywords=screenshot;capture;ocr;annotate;markup;
+Keywords=screenshot;capture;ocr;annotate;markup;gnome;edit;
 MimeType=image/png;image/jpeg;image/webp;
 SingleMainWindow=true
