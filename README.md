@@ -19,7 +19,6 @@ parts of the image, and copy or save it.
 ## Contents
 
 - [Features](#features)
-- [Install](#install)
 - [Usage](#usage)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Settings](#settings)
@@ -48,76 +47,12 @@ parts of the image, and copy or save it.
 - Copy the finished image to the clipboard, or export a PNG
 - Everything stays on your machine: no uploads, no account
 
-## Install
+## About this repository
 
-### 1. Dependencies
-
-| Distro | Command |
-| --- | --- |
-| Fedora | `sudo dnf install python3-gobject python3-cairo gtk4 tesseract` |
-| Ubuntu / Debian | `sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 python3-cairo tesseract-ocr` |
-| Arch | `sudo pacman -S python-gobject python-cairo gtk4 tesseract tesseract-data-eng` |
-| openSUSE | `sudo zypper install python3-gobject python3-gobject-cairo python3-cairo typelib-1_0-Gtk-4_0 tesseract-ocr tesseract-ocr-traineddata-english` |
-
-Requires Python 3.8+, GTK 4.6+ and PyGObject.
-
-Optional extras:
-- `tesseract` is only needed for OCR. Add language packs (for example
-  `tesseract-langpack-deu`) for other languages.
-- WebP images need `webp-pixbuf-loader`. PNG and JPEG work out of the box.
-
-### 2. Get the code
-
-```bash
-git clone https://github.com/byanurag/Shuttermark.git
-cd Shuttermark
-```
-
-You can now run it directly with `python3 shuttermark.py`, or install it.
-
-### 3. Install for your user
-
-```bash
-install -Dm755 shuttermark.py ~/.local/bin/shuttermark
-install -Dm644 shuttermark.desktop ~/.local/share/applications/shuttermark.desktop
-install -Dm644 shuttermark.svg ~/.local/share/icons/hicolor/scalable/apps/shuttermark.svg
-update-desktop-database ~/.local/share/applications 2>/dev/null || true
-```
-
-<details>
-<summary>System-wide install</summary>
-
-```bash
-sudo install -Dm755 shuttermark.py /usr/local/bin/shuttermark
-sudo install -Dm644 shuttermark.desktop /usr/local/share/applications/shuttermark.desktop
-sudo install -Dm644 shuttermark.svg /usr/local/share/icons/hicolor/scalable/apps/shuttermark.svg
-```
-
-</details>
-
-<details>
-<summary>Uninstall</summary>
-
-```bash
-rm ~/.local/bin/shuttermark \
-   ~/.local/share/applications/shuttermark.desktop \
-   ~/.local/share/icons/hicolor/scalable/apps/shuttermark.svg
-rm -r ~/.config/shuttermark   # optional: remove saved settings
-```
-
-</details>
+This repository is public so people can read the code. It is not
+packaged or distributed, and no installation instructions are provided.
 
 ## Usage
-
-Start it from the app grid, or from a terminal:
-
-```bash
-shuttermark                         # open the editor
-shuttermark ~/Pictures/example.png  # open an image
-```
-
-You can also right-click an image in Files and choose
-**Open With → Shuttermark**.
 
 **Basic workflow**
 1. Click **Capture region** and select an area with GNOME's selector
